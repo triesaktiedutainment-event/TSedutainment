@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Executive Report - Restricted Access</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body class="bg-slate-50 min-h-screen">
+
+    <div id="login-modal" class="fixed inset-0 bg-slate-900/90 flex items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-3xl p-8 max-w-sm w-full shadow-2xl">
+            <div class="text-center mb-6">
+                <div class="bg-blue-100 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <i class="fas fa-lock text-blue-600 text-2xl"></i>
+                </div>
+                <h2 class="text-xl font-black text-slate-800 uppercase">Akses Laporan</h2>
+                <p class="text-slate-400 text-sm">Masukkan kode wilayah Anda</p>
+            </div>
+            <input type="password" id="access-code" placeholder="Kode Akses..." 
+                class="w-full p-4 bg-slate-100 border-2 border-transparent focus:border-blue-500 rounded-2xl outline-none text-center font-bold tracking-widest mb-4">
+            <button onclick="checkAccess()" class="w-full bg-blue-600 text-white font-bold py-4 rounded-2xl hover:bg-blue-700 transition">
+                BUKA LAPORAN
+            </button>
+            <p id="login-error" class="text-red-500 text-xs mt-3 text-center hidden font-bold">Kode akses salah!</p>
+        </div>
+    </div>
+
+    <div id="main-content" class="hidden opacity-0 transition-opacity duration-500">
+        <div class="max-w-7xl mx-auto p-4 md:p-10">
+            <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 border-b pb-6">
+                <div>
+                    <h1 class="text-3xl font-black text-slate-900 uppercase tracking-tight">LAPORAN EVENT VR</h1>
+                    <p class="text-blue-600 font-bold italic mt-1">Akses: <span id="access-level" class="uppercase"></span></p>
+                </div>
+                <div class="no-print mt-4 md:mt-0">
+                    <button onclick="logout()" class="text-slate-400 hover:text-red-500 font-bold text-sm">
+                        <i class="fas fa-sign-out-alt mr-1"></i> Keluar
+                    </button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 border-b-4 border-b-blue-500">
+                    <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Total Sekolah</p>
+                    <h2 id="stat-sekolah" class="text-4xl font-black text-slate-800 mt-2">0</h2>
+                </div>
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 border-b-4 border-b-emerald-500">
+                    <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Total Partisipan VR</p>
+                    <h2 id="stat-vr" class="text-4xl font-black text-blue-600 mt-2">0</h2>
+                </div>
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 border-b-4 border-b-amber-500">
+                    <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Efektivitas (%)</p>
+                    <h2 id="stat-persen" class="text-4xl font-black text-emerald-600 mt-2">0%</h2>
+                </div>
+            </div>
+
+            <div id="chart-section" class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+                    <canvas id="chartUtama" height="250"></canvas>
+                </div>
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-slate-50 text-slate-400 text-[10px] uppercase font-black tracking-widest">
+                            <tr>
+                                <th class="p-4">Nama Sekolah</th>
+                                <th class="p-4 text-center">Partisipan VR</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tabel-body" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxakRVXqjxR4LLLrtnFL_c1vudbIGlaW0WapsfUiRsO3JMYhCGzmiRHWIBWfvlbdzg7/exec';
+        
+        // KONFIGURASI KODE AKSES
+        const ACCESS_KEYS = {
+            "admin123": "PIMPINAN PUSAT", // Bisa lihat semua
+            "maros2026": "MAROS",
+            "makassar2026": "MAKASSAR",
+            "palopo2026": "PALOPO",
+            "tarakan2026": "TARAKAN"
+        };
+
+        let currentAccess = "";
+        let charts = {};
+
+        function checkAccess() {
+            const code = document.getElementById('access-code').value;
+            const errorEl = document.getElementById('login-error');
+            
+            if (ACCESS_KEYS[code]) {
+                currentAccess = ACCESS_KEYS[code];
+                document.getElementById('login-modal').classList.add('hidden');
+                document.getElementById('main-content').classList.remove('hidden');
+                setTimeout(() => document.getElementById('main-content').classList.add('opacity-100'), 50);
+                document.getElementById('access-level').innerText = currentAccess;
+                fetchData();
+            } else {
+                errorEl.classList.remove('hidden');
+                setTimeout(() => errorEl.classList.add('hidden'), 2000);
+            }
+        }
+
+        async function fetchData() {
+            try {
+                const response = await fetch(SCRIPT_URL + "?t=" + new Date().getTime());
+                const data = await response.json();
+                
+                // FILTER DATA BERDASARKAN AKSES
+                let filteredData = data;
+                if (currentAccess !== "PIMPINAN PUSAT") {
+                    filteredData = data.filter(item => {
+                        // Mencari kolom wilayah secara fleksibel
+                        const key = Object.keys(item).find(k => k.includes('wilayah') || k.includes('kota'));
+                        return item[key] && item[key].toUpperCase() === currentAccess.toUpperCase();
+                    });
+                }
+
+                renderDashboard(filteredData);
+            } catch (e) {
+                alert("Gagal memuat data cloud.");
+            }
+        }
+
+        function renderDashboard(data) {
+            const findVal = (obj, key) => {
+                const found = Object.keys(obj).find(k => k.includes(key.toLowerCase().replace(/\s/g, '')));
+                return obj[found];
+            };
+
+            let totalVR = 0;
+            let totalDapodik = 0;
+            const labels = [];
+            const values = [];
+
+            const tableRows = data.map(item => {
+                const vr = parseInt(findVal(item, "vr")) || 0;
+                const dapo = parseInt(findVal(item, "dapodik")) || 1;
+                totalVR += vr;
+                totalDapodik += (parseInt(findVal(item, "dapodik")) || 0);
+                
+                labels.push(findVal(item, "sekolah"));
+                values.push(vr);
+
+                return `<tr><td class="p-4 font-bold text-slate-700">${findVal(item, "sekolah")}</td><td class="p-4 text-center text-blue-600 font-black">${vr}</td></tr>`;
+            }).join('');
+
+            document.getElementById('stat-sekolah').innerText = data.length;
+            document.getElementById('stat-vr').innerText = totalVR.toLocaleString('id-ID');
+            document.getElementById('stat-persen').innerText = (totalDapodik > 0 ? (totalVR / totalDapodik * 100).toFixed(1) : 0) + '%';
+            document.getElementById('tabel-body').innerHTML = tableRows;
+
+            updateChart(labels, values);
+        }
+
+        function updateChart(labels, values) {
+            if(charts.main) charts.main.destroy();
+            const ctx = document.getElementById('chartUtama').getContext('2d');
+            charts.main = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{ label: 'Peserta VR', data: values, backgroundColor: '#3b82f6', borderRadius: 10 }]
+                },
+                options: { responsive: true, maintainAspectRatio: false }
+            });
+        }
+
+        function logout() {
+            location.reload();
+        }
+    </script>
+</body>
+</html>
